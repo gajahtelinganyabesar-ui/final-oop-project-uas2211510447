@@ -1,25 +1,35 @@
 public class Student {
-    private int studentId;
+    private int id;
     private String name;
     private String email;
 
-    // Constructor
-    public Student(int studentId, String name, String email) {
-        this.studentId = studentId;
+    public Student(int id, String name, String email) {
+        this.id = id;
         this.name = name;
         this.email = email;
     }
 
-    // Getters
-    public int getStudentId() {
-        return studentId;
+    public int getId() {
+        return id;
+    }
+
+    public void setId(int id) {
+        this.id = id;
     }
 
     public String getName() {
         return name;
     }
 
+    public void setName(String name) {
+        this.name = name;
+    }
+
     public String getEmail() {
         return email;
+    }
+
+    public void setEmail(String email) {
+        this.email = email;
     }
 }
