@@ -10,9 +10,18 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-// Import tambahan yang diasumsikan ada
+// Impor tambahan yang diperlukan untuk Screenshot dan Background Dinamis
 import java.io.File;
 import java.io.IOException;
+import java.awt.Robot; // Untuk screenshot
+import java.awt.Rectangle; // Untuk screenshot
+import java.awt.Toolkit; // Untuk screenshot
+import java.awt.image.BufferedImage; // Untuk gambar
+import javax.imageio.ImageIO; // Untuk menyimpan gambar
+import java.text.SimpleDateFormat; // Untuk timestamp
+import java.util.Date; // Untuk timestamp
+
+// Catatan: Asumsi Student, StudentDAO, ReportGenerator ada sebagai file terpisah.
 
 public class MainFrame extends JFrame {
     private StudentDAO studentDAO;
@@ -38,6 +47,15 @@ public class MainFrame extends JFrame {
     private final Color EVEN_ROW_COLOR = new Color(225, 235, 255); // Biru Langit Sangat Terang (lebih kontras)
     private final Color TEXT_COLOR = new Color(40, 40, 40); // Abu-abu Tua/Hitam lembut
 
+    // --- PENAMBAHAN UNTUK BACKGROUND DINAMIS ---
+    private final Color[] BG_COLORS_DYNAMIC = {
+            new Color(230, 240, 255), // Biru Muda
+            new Color(240, 255, 230), // Hijau Muda
+            new Color(255, 230, 240), // Pink Muda
+            new Color(255, 250, 200)  // Kuning Muda
+    };
+    private final JLabel backgroundLabel; // Deklarasi untuk menyimpan label background
+
     public MainFrame() {
         // === Tambahan fix warna solid Look and Feel ===
         try {
@@ -53,9 +71,24 @@ public class MainFrame extends JFrame {
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setLocationRelativeTo(null);
 
+        // --- INISIALISASI BACKGROUND LABEL (Pengganti getContentPane().setBackground) ---
+        // Asumsi: Anda memiliki file latar belakang default (misalnya 'reports/default_bg.jpg')
+        ImageIcon defaultBg = new ImageIcon("reports/default_bg.jpg");
+        // Jika file tidak ditemukan, gunakan label polos sebagai fallback
+        if (defaultBg.getImageLoadStatus() != MediaTracker.COMPLETE) {
+            defaultBg = null;
+        }
+
+        backgroundLabel = new JLabel(defaultBg);
+        backgroundLabel.setLayout(new BorderLayout(15, 15));
+        backgroundLabel.setOpaque(true); // Penting agar warna/gambar terlihat
+        backgroundLabel.setBackground(new Color(245, 247, 250)); // Warna fallback
+        setContentPane(backgroundLabel);
+        // ---------------------------------------------------------------------------------
+
         studentDAO = new StudentDAO();
-        getContentPane().setBackground(new Color(245, 247, 250));
-        setLayout(new BorderLayout(15, 15));
+        // Ganti: getContentPane().setBackground(new Color(245, 247, 250));
+        // Ganti: setLayout(new BorderLayout(15, 15));
 
         String[] columnNames = {"ID", "Name", "Email"};
         tableModel = new DefaultTableModel(columnNames, 0);
@@ -64,11 +97,11 @@ public class MainFrame extends JFrame {
         JPanel inputPanel = createCrudInputPanel();
         inputPanel.setBackground(new Color(228, 235, 250));
         inputPanel.setOpaque(true);
-        add(inputPanel, BorderLayout.NORTH);
+        backgroundLabel.add(inputPanel, BorderLayout.NORTH); // Tambahkan ke backgroundLabel
 
         JScrollPane tableScrollPane = new JScrollPane(studentTable);
         tableScrollPane.getViewport().setBackground(Color.WHITE);
-        add(tableScrollPane, BorderLayout.CENTER);
+        backgroundLabel.add(tableScrollPane, BorderLayout.CENTER); // Tambahkan ke backgroundLabel
 
         // --- Tata Letak South Panel ---
         JPanel swapPanel = createSwapPanel();
@@ -89,7 +122,7 @@ public class MainFrame extends JFrame {
         southPanelWrapper.setBorder(BorderFactory.createEmptyBorder(0, 0, 15, 0));
         southPanelWrapper.add(combinedSouthPanel, BorderLayout.CENTER);
 
-        add(southPanelWrapper, BorderLayout.SOUTH);
+        backgroundLabel.add(southPanelWrapper, BorderLayout.SOUTH); // Tambahkan ke backgroundLabel
 
         setupActionListeners();
         setupMouseListener();
@@ -99,10 +132,13 @@ public class MainFrame extends JFrame {
         refreshTable();
 
         SwingUtilities.invokeLater(() -> {
-            getContentPane().repaint();
-            getContentPane().revalidate();
+            backgroundLabel.repaint();
+            backgroundLabel.revalidate();
         });
     }
+
+    // ... (createCrudInputPanel, createSwapPanel, createReportFilterPanel, applyModernUI) ...
+    // (Tidak diubah, kecuali jika ada error)
 
     private JPanel createCrudInputPanel() {
         JPanel panel = new JPanel(new GridBagLayout());
@@ -225,6 +261,7 @@ public class MainFrame extends JFrame {
         studentTable.getTableHeader().setFont(new Font("Segoe UI Semibold", Font.BOLD, 13));
     }
 
+
     private void setupActionListeners() {
         addButton.addActionListener(e -> handleStudentAddition());
         updateButton.addActionListener(e -> handleStudentUpdate());
@@ -242,6 +279,19 @@ public class MainFrame extends JFrame {
                     nameField.setText(tableModel.getValueAt(selectedRow, 1).toString());
                     emailField.setText(tableModel.getValueAt(selectedRow, 2).toString());
                     idField.setEditable(false);
+
+                    // --- LOGIKA BACKGROUND DINAMIS ---
+                    try {
+                        int id = Integer.parseInt(idField.getText());
+                        Color dynamicColor = BG_COLORS_DYNAMIC[id % BG_COLORS_DYNAMIC.length];
+                        backgroundLabel.setBackground(dynamicColor);
+                        backgroundLabel.repaint();
+                    } catch (Exception ignored) {
+                        // Jika ada error parsing atau ID tidak valid, gunakan warna default
+                        backgroundLabel.setBackground(new Color(245, 247, 250));
+                        backgroundLabel.repaint();
+                    }
+                    // ---------------------------------
                 }
             }
         });
@@ -269,6 +319,10 @@ public class MainFrame extends JFrame {
         });
     }
 
+    // =======================================================
+    // HANDLER AKSI (Integrasi Capture Screen)
+    // =======================================================
+
     private void handleStudentAddition() {
         try {
             int id = Integer.parseInt(idField.getText().trim());
@@ -277,6 +331,9 @@ public class MainFrame extends JFrame {
 
             studentDAO.addStudent(new Student(id, name, email));
             refreshTable();
+
+            captureScreen("add_student_" + id); // PANGGILAN SCREENSHOT
+
             clearFields();
             JOptionPane.showMessageDialog(this, "Mahasiswa berhasil ditambahkan (ID: " + id + ").", "Sukses", JOptionPane.INFORMATION_MESSAGE);
 
@@ -297,6 +354,9 @@ public class MainFrame extends JFrame {
 
             studentDAO.updateStudent(new Student(id, name, email));
             refreshTable();
+
+            captureScreen("update_student_" + id); // PANGGILAN SCREENSHOT
+
             clearFields();
             idField.setEditable(true);
             JOptionPane.showMessageDialog(this, "Data ID " + id + " berhasil diperbarui.", "Sukses", JOptionPane.INFORMATION_MESSAGE);
@@ -318,6 +378,9 @@ public class MainFrame extends JFrame {
 
                 studentDAO.deleteStudent(id);
                 refreshTable();
+
+                captureScreen("delete_student_" + id); // PANGGILAN SCREENSHOT
+
                 clearFields();
                 idField.setEditable(true);
                 JOptionPane.showMessageDialog(this, "Data ID " + id + " berhasil dihapus.", "Sukses", JOptionPane.INFORMATION_MESSAGE);
@@ -338,6 +401,9 @@ public class MainFrame extends JFrame {
 
             studentDAO.swapStudentEmails(idA, idB);
             refreshTable();
+
+            captureScreen("swap_email_" + idA + "_and_" + idB); // PANGGILAN SCREENSHOT
+
             clearSwapFields();
             JOptionPane.showMessageDialog(this, "Swap email ID " + idA + " dan ID " + idB + " berhasil!", "Sukses", JOptionPane.INFORMATION_MESSAGE);
 
@@ -363,6 +429,8 @@ public class MainFrame extends JFrame {
             ReportGenerator reportGenerator = new ReportGenerator();
             reportGenerator.generateStudentListPdf(startId, endId);
 
+            captureScreen("generate_report_" + startId + "_" + endId); // PANGGILAN SCREENSHOT
+
             JOptionPane.showMessageDialog(this, "Laporan berhasil dibuat (ID " + startId + " s/d " + endId + ")!", "Success", JOptionPane.INFORMATION_MESSAGE);
 
         } catch (NumberFormatException ex) {
@@ -373,6 +441,35 @@ public class MainFrame extends JFrame {
             JOptionPane.showMessageDialog(this, "Error tak terduga: " + ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
         }
     }
+
+    // =======================================================
+    // FUNGSI SCREENSHOT OTOMATIS (Wajib Proyek)
+    // =======================================================
+    private void captureScreen(String filename) {
+        try {
+            // 1. Buat folder 'captures' jika belum ada
+            File folder = new File("captures");
+            if (!folder.exists()) folder.mkdirs();
+
+            // 2. Tentukan ukuran layar penuh
+            Rectangle screenRect = new Rectangle(Toolkit.getDefaultToolkit().getScreenSize());
+
+            // 3. Ambil screenshot menggunakan Robot
+            BufferedImage capture = new Robot().createScreenCapture(screenRect);
+
+            // 4. Buat nama file unik dengan timestamp
+            String timestamp = new SimpleDateFormat("yyyyMMdd_HHmmss").format(new Date());
+            File file = new File(folder, filename + "_" + timestamp + ".png");
+
+            // 5. Tulis gambar ke file PNG
+            ImageIO.write(capture, "png", file);
+            System.out.println("Screenshot saved: " + file.getAbsolutePath());
+        } catch (Exception ex) {
+            System.err.println("Gagal mengambil screenshot: " + ex.getMessage());
+        }
+    }
+    // =======================================================
+
 
     private void refreshTable() {
         tableModel.setRowCount(0);
